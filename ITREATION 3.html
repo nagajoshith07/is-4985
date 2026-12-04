@@ -1,0 +1,314 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Vicat compact cell: 3D assembly</title><style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef1f6;--pn:#fff;--tx:#1b2230;--mu:#5f6b82;--ln:#d3d9e4;--ac:#2d7ff9;--v1:#fff1fb;--v2:#8ec5ff;--cd:rgba(255,255,255,.88)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--pn:#1b1f27;--tx:#e8ebf1;--mu:#93a0b8;--ln:#2c3340;--ac:#5aa0ff;--v1:#3b4352;--v2:#10131a;--cd:rgba(27,31,39,.88)}}
+:root[data-theme="dark"]{--bg:#12151a;--pn:#1b1f27;--tx:#e8ebf1;--mu:#93a0b8;--ln:#2c3340;--ac:#5aa0ff;--v1:#3b4352;--v2:#10131a;--cd:rgba(27,31,39,.88)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}html,body{height:100%;margin:0}
+*,*::before,*::after{box-sizing:inherit}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#app{position:relative;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+header,footer{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;background:var(--pn)}
+header{border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#4263eb,#22b8cf,#51cf66,#fcc419,#ff922b,#fa5252,#be4bdb) 1}footer{border-top:1px solid var(--ln)}
+.g{display:inline-flex;gap:4px}.mu{color:var(--mu)}label{display:inline-flex;align-items:center;gap:5px}
+button,select{font:inherit;color:var(--tx);background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:4px 9px;cursor:pointer}
+button:hover,select:hover{border-color:var(--ac)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#tree{background:var(--pn);border-right:1px solid var(--ln);overflow:auto;padding:8px}
+#tree h3{margin:2px 6px 6px;font-size:13px;font-weight:600}
+.row{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:5px;cursor:pointer}.row:hover{background:var(--bg)}
+.row.sel{background:rgba(45,127,249,.16);outline:1px solid var(--ac)}.row i{width:10px;height:10px;border-radius:2px;border:1px solid var(--ln);flex:none}
+#vp{position:relative;min-height:0;overflow:hidden;background:linear-gradient(var(--v1),var(--v2))}
+#c3{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden}#c3:active{cursor:grabbing}#c3 canvas{display:block}
+.ov{position:absolute;background:var(--cd);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;backdrop-filter:blur(6px)}
+#hint{left:10px;top:10px;padding:0;border:0;background:none;backdrop-filter:none;color:var(--mu);font-size:12px}
+#ro{top:10px;right:10px;width:290px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#ro small{display:block;color:var(--mu);font-size:11px}#ro b{font-size:16px;font-weight:600}#ro canvas{grid-column:1/-1;width:100%;height:auto}
+#card{left:10px;bottom:10px;max-width:310px}#card b{font-size:14px}#card p{margin:3px 0}#card small{color:var(--mu)}
+#cap{flex:1 1 100%;font-weight:600}#steps{display:flex;gap:4px;flex-wrap:wrap}.chip{min-width:28px;padding:3px 6px}
+input[type=range]{accent-color:var(--ac)}
+#tt{display:none;position:absolute;left:10px;top:10px;z-index:6}
+@media (max-width:760px){#app{grid-template-columns:minmax(0,1fr)}#tree{position:absolute;z-index:5;left:0;top:0;bottom:0;width:250px;padding-top:44px;transform:translateX(-102%);transition:transform .2s}#tree.open{transform:none}#tt{display:block}#hint,#ro canvas{display:none}#ro{width:auto;left:10px;top:44px}}
+</style></head><body><div id="app">
+<h1 class="sr">Interactive CAD-style 3D model of the compact Vicat robot cell: pipe storage, cutting, testing and waste around one central robot</h1>
+<header><b>Vicat compact cell</b><span class="mu" id="fp"></span>
+<span class="g"><button onclick="view('iso')">Isometric</button><button onclick="view('front')">Front</button><button onclick="view('top')">Top</button><button onclick="view('right')">Right</button></span>
+<select id="ds" onchange="setStyle(this.value)" aria-label="Display style"><option value="edges">Shaded with edges</option><option value="shade">Shaded</option><option value="wire">Wireframe</option><option value="xray">X-ray</option></select>
+<label><input type="checkbox" id="sec" onchange="setSec()"> Section</label>
+<span id="secrow" style="display:none;align-items:center;gap:6px"><select id="sax" onchange="setSec()" aria-label="Section axis"><option value="z">Z</option><option value="x">X</option><option value="y">Y</option></select><input type="range" id="sp" min="-25" max="25" step=".1" value=".5" oninput="setSec()" aria-label="Section position"></span>
+<label>Explode <input type="range" id="ex" min="0" max="100" value="0" oninput="EXK=this.value/100"></label>
+<label><input type="checkbox" id="lb" checked onchange="lab(this.checked)"> Labels</label><label><input type="checkbox" id="fpc" checked onchange="FP.forEach(o=>{o.visible=this.checked})"> Footprint</label></header>
+<aside id="tree"><h3>Assembly tree</h3><div id="tl"></div></aside>
+<main id="vp"><div id="c3"></div><button id="tt" onclick="$('tree').classList.toggle('open')">Parts</button>
+<div id="hint" class="ov">Drag to rotate, right-drag to pan, scroll to zoom, click a part to inspect it.</div>
+<div id="ro" class="ov"><div><small>Bath temperature</small><b id="rt">90 °C</b></div><div><small>Gauge 1</small><b id="r1">1.00 mm</b></div><div><small>Gauge 2</small><b id="r2">1.00 mm</b></div><canvas id="ch"></canvas></div>
+<div id="card" class="ov" style="display:none"><b id="cn"></b><p id="cd"></p><small id="cs"></small></div></main>
+<footer><div id="cap">Start</div><div id="steps"></div>
+<span class="g"><button onclick="back()">Back</button><button id="pb" onclick="togglePlay()">Play</button><button onclick="nxt()">Next</button></span>
+<label>Speed <select onchange="SPD=+this.value" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+<div id="slrow" style="display:none;align-items:center;gap:8px"><span>Bath temperature</span><input type="range" id="sl" min="25" max="90" step="1" value="25" oninput="onSl(this.value)"><span>25 to 90 °C</span></div></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>let SPD=1;const $=i=>document.getElementById(i),sl=ms=>new Promise(r=>setTimeout(r,ms/SPD));
+const el=$('c3'),W=el.clientWidth||900,H=el.clientHeight||600;
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(window.devicePixelRatio||1,2));ren.setSize(W,H);ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;el.appendChild(ren.domElement);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,W/H,.5,800);
+let PART='Scene';const _ad=THREE.Object3D.prototype.add;sc.add=function(...a){a.forEach(o=>o.userData.part=PART);return _ad.apply(this,a)};
+sc.add(new THREE.AmbientLight(0xffffff,.2));const dl=new THREE.DirectionalLight(0xffffff,1.1);dl.position.set(14,30,22);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);Object.assign(dl.shadow.camera,{left:-24,right:24,top:24,bottom:-24,far:90});dl.shadow.camera.updateProjectionMatrix();dl.shadow.bias=-.0004;dl.shadow.normalBias=.03;sc.add(dl);
+{const pm=new THREE.PMREMGenerator(ren),es=new THREE.Scene();es.add(new THREE.Mesh((()=>{const g=new THREE.SphereGeometry(50,32,16),p=g.attributes.position,c=[];for(let i=0;i<p.count;i++){const f=Math.min(1,Math.max(0,(p.getY(i)/50+.2)/1.1));c.push(.2+.6*f,.22+.64*f,.26+.69*f)}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g})(),new THREE.MeshBasicMaterial({side:THREE.BackSide,vertexColors:true})));
+[[-20,30,20],[25,15,-20],[0,40,0]].forEach(q=>{const l=new THREE.Mesh(new THREE.BoxGeometry(22,2,22),new THREE.MeshBasicMaterial({color:new THREE.Color(3,3,3)}));l.position.set(...q);es.add(l)});sc.environment=pm.fromScene(es).texture}
+const col=getComputedStyle(document.body).color;
+let DEF=sc;
+const mat=(c,o=1)=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),roughness:o<1?.1:.42,metalness:o<1?0:.6,transparent:o<1,opacity:o,depthWrite:o>=1,name:'#'+c.toString(16).padStart(6,'0')});
+const box=(w,h,d,x,y,z,m,p=DEF)=>{const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);g.position.set(x,y,z);p.add(g);return g};
+const edges=(w,h,d,x,y,z,c=0x888888)=>{const l=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:c}));l.position.set(x,y,z);DEF.add(l)};
+function openBox(cx,cz,w,d,h,t,m,mf){box(w,t,d,cx,t/2,cz,m);box(w,h,t,cx,h/2,cz-d/2+t/2,m);box(w,h,t,cx,h/2,cz+d/2-t/2,mf);box(t,h,d,cx-w/2+t/2,h/2,cz,m);box(t,h,d,cx+w/2-t/2,h/2,cz,m);edges(w,h,d,cx,h/2,cz)}
+function tc(t){const f=Math.max(0,Math.min(1,(t-25)/65)),a=[55,138,221],b=[226,75,74];return new THREE.Color('rgb('+a.map((v,k)=>Math.round(v+(b[k]-v)*f)).join(',')+')').convertSRGBToLinear()}
+function spr(txt,x,y,z,s=1,p=DEF){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.font='500 40px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(txt,256,48);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));sp.scale.set(6*s,1.12*s,1);sp.position.set(x,y,z);sp.userData.fx=1;p.add(sp);return sp}
+const gray=mat(0x8d8b85),glass=mat(0x7fb0c8,.14),glass2=mat(0x9aa0a6,.2),dark=mat(0x2a2a2a),metal=mat(0x5a5a58),orange=mat(0xe8761a),pipeM=mat(0x4dabf7),smat=mat(0xd9d4c8),teal=mat(0x2f6f8f,.4),trayM=mat(0x2f6f8f);gray.metalness=.9;gray.roughness=.28;smat.metalness=0;smat.roughness=.55;metal.metalness=.85;metal.roughness=.35;trayM.metalness=.3;trayM.roughness=.45;
+const sh=new THREE.Shape();sh.absarc(0,-1.9,2.1,Math.PI/2-.4,Math.PI/2+.4,false);sh.absarc(0,-1.9,1.85,Math.PI/2+.4,Math.PI/2-.4,true);sh.closePath();
+const cG=new THREE.ExtrudeGeometry(sh,{depth:1.2,bevelEnabled:false,curveSegments:12});cG.translate(0,.196,-.6);
+const mkP=()=>{const m=new THREE.Mesh(cG,smat);m.scale.set(.6,.6,.6);return m};
+
+const cy=(r,h,x,y,z,m)=>{const g=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,20),m);g.position.set(x,y,z);sc.add(g);return g};
+const TX=0,TY=3.4,TZ=-8.3,MM=40,PX=22,PZ=22,PCX=-.3,PCZ=-.6,fy=mat(0xe0b020);
+PART='Base plate';box(PX,.4,PZ,PCX,-.2,PCZ,mat(0x6b7280));
+PART='Safety fence';
+{const x0=PCX-PX/2+.3,x1=PCX+PX/2-.3,z0=PCZ-PZ/2+.3,z1=PCZ+PZ/2-.3;[[x0,z0,x1,z0],[x1,z0,x1,z1],[x1,z1,x0,z1],[x0,z1,x0,z0]].forEach(q=>{for(let i=0;i<=4;i++)box(.2,1.6,.2,q[0]+(q[2]-q[0])*i/4,.8,q[1]+(q[3]-q[1])*i/4,fy);[1.5,.8].forEach(y=>box(Math.abs(q[2]-q[0])||.1,.1,Math.abs(q[3]-q[1])||.1,(q[0]+q[2])/2,y,(q[1]+q[3])/2,fy))})}
+/* ===== ROBOT ===== */
+const L1=7,L2=7,SH=2;
+PART='Robot base';box(2.8,.6,2.8,0,.3,0,metal);
+PART='Central robot';const yaw=new THREE.Group();sc.add(yaw);
+const colm=new THREE.Mesh(new THREE.CylinderGeometry(.85,.95,SH,20),orange);colm.position.y=SH/2;yaw.add(colm);
+const l1=new THREE.Group();l1.position.y=SH;yaw.add(l1);
+const jt=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,1.2,16),metal);jt.rotation.z=Math.PI/2;l1.add(jt);
+box(.95,.95,L1,0,0,L1/2,orange,l1);
+const l2=new THREE.Group();l2.position.z=L1;l1.add(l2);
+const jt2=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,1,16),metal);jt2.rotation.z=Math.PI/2;l2.add(jt2);
+box(.75,.75,L2,0,0,L2/2,orange,l2);
+const tool=new THREE.Group();tool.position.z=L2;l2.add(tool);
+tool.add(new THREE.Mesh(new THREE.SphereGeometry(.5,14,10),metal));
+const grip=new THREE.Group();tool.add(grip);
+box(.6,.3,2.8,0,-.65,0,dark,grip);box(.3,.5,.3,0,-.4,0,dark,grip);
+[-1.2,1.2].forEach(x=>[-1.3,1.3].forEach(z=>box(.3,1.3,.3,x,-1.4,z,dark,grip)));
+const clampT=new THREE.Group();tool.add(clampT);
+box(1.6,.25,.5,0,-.3,0,dark,clampT);
+const tjl=box(.14,.7,.6,-.9,-.8,0,dark,clampT),tjr=box(.14,.7,.6,.9,-.8,0,dark,clampT);clampT.visible=false;
+const pipeG=new THREE.CylinderGeometry(1.2,1.2,4.8,32);
+const heldPipe=new THREE.Mesh(pipeG,pipeM);heldPipe.rotation.z=Math.PI/2;heldPipe.visible=false;
+const hpg=new THREE.Group();hpg.add(heldPipe);tool.add(hpg);
+
+PART='Pipe storage magazine';box(5.8,.4,3.2,0,.2,8.2,gray);[-1,1].forEach(a=>[-1,1].forEach(b=>box(.3,8.2,.3,a*2.75,4.3,8.2+b*1.45,metal)));[2.74,5.14].forEach(y=>box(5.4,.12,2.8,0,y,8.2,trayM));
+PART='Stored pipes';const rk=[1.6,4,6.4].map(y=>{const m=new THREE.Mesh(pipeG,pipeM);m.rotation.z=Math.PI/2;m.position.set(0,y,8.2);sc.add(m);return m});
+PART='Cutting station';
+box(4.8,1.7,6,-8.4,.85,0,gray);for(let i=0;i<7;i++)box(4.4,.05,.12,-8.4,1.72,-2.55+i*.85,dark);
+[-1,1].forEach(s=>box(4.8,7,.1,-8.4,5.2,s*3,glass));box(.1,7,6,-10.8,5.2,0,glass);box(4.8,.1,6,-8.4,8.7,0,glass);[-1,1].forEach(s=>box(.2,7,.2,-6,5.2,s*3,metal));box(.3,.25,6,-10.4,7.6,0,metal);
+PART='Pieces';const tablePipe=new THREE.Mesh(pipeG,pipeM);tablePipe.rotation.x=Math.PI/2;tablePipe.position.set(-8.4,2.9,0);tablePipe.visible=false;sc.add(tablePipe);
+PART='Cutting door';const cdoor=box(.1,6.8,6,-6,5.1,0,teal);
+PART='Cutting carriage';const ccar=new THREE.Group();sc.add(ccar);
+box(.8,.5,.9,-10.4,7.6,0,metal,ccar);box(2,.25,.3,-9.4,7.6,0,metal,ccar);box(.4,.5,.4,-8.4,7.3,0,metal,ccar);
+const nzl=new THREE.Mesh(new THREE.CylinderGeometry(.04,.14,.4,10),dark);nzl.position.set(-8.4,6.8,0);ccar.add(nzl);
+PART='Effects';const jet=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,2.4,8),new THREE.MeshBasicMaterial({color:0x55b6ff}));jet.position.set(-8.4,5.4,0);jet.visible=false;sc.add(jet);
+PART='Piece nest';box(1.3,.15,1.6,-6.9,1.78,0,dark);[-.4,.4].forEach(z=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,.15,12),metal);p.position.set(-6.9,1.9,z);sc.add(p)});
+PART='Pieces';const nA=mkP(),nB=mkP();nA.position.set(-6.9,1.98,-.45);nB.position.set(-6.9,1.98,.45);sc.add(nA);sc.add(nB);
+PART='Waste bin';openBox(8,0,3.4,4.4,2,.15,metal,metal);
+PART='Pieces';const binP=[mkP(),mkP()];binP[0].position.set(7.5,.15,-.7);binP[1].position.set(8.5,.15,.7);binP.forEach(m=>sc.add(m));const cp=mkP();sc.add(cp);
+PART='Control cabinet (PLC)';box(1.8,4.2,1.8,9.2,2.1,8.2,gray);box(.05,1.2,1.4,8.27,2.9,8.2,mat(0x1d3b5c));
+/* ===== TESTER (tanks in cabinet below) ===== */
+PART='Effects';const TG=new THREE.Group();TG.position.set(TX,TY,TZ);sc.add(TG);DEF=TG;TG.add=function(o){o.userData.part=PART;return _ad.call(this,o)};PART='Tank cabinet';
+box(9,3.4,5.6,0,-1.7,0,mat(0x22b8cf,.2));edges(9,3.4,5.6,0,-1.7,0);
+const oilM=mat(0x378ADD,.6);
+PART='Oil bath (test tank)';openBox(0,0,8,5,3.2,.2,gray,glass2);
+PART='Bath oil';const oilG=new THREE.BoxGeometry(7.6,2.9,4.6);oilG.translate(0,1.45,0);const oil=new THREE.Mesh(oilG,oilM);oil.position.set(0,.2,0);TG.add(oil);
+function tank(x,m,nm,wc){PART=nm+' oil tank';box(3.6,2.6,4.4,x,-1.9,0,mat(wc,.22));edges(3.6,2.6,4.4,x,-1.9,0);PART=nm+' oil';const g=new THREE.BoxGeometry(3.4,2.4,4.2);g.translate(0,1.2,0);const o=new THREE.Mesh(g,m);o.position.set(x,-3.1,0);TG.add(o);return o}
+const coolM=mat(0x378ADD,.65),hotM=mat(0xE24B4A,.65);const coolL=tank(-2.2,coolM,'Cool',0x4dabf7),hotL=tank(2.2,hotM,'Hot',0xfa5252);
+PART='Guide bushing';box(.7,.5,.6,0,3.45,-2.2,metal);
+PART='Specimen holder box';const cg=new THREE.Group();TG.add(cg);
+box(7.4,.6,3.4,0,.5,0,trayM,cg);
+[-1.7,1.7].forEach(x=>[[-.7,-.55],[.7,-.55],[-.7,.55],[.7,.55]].forEach(p=>box(.18,.3,.18,x+p[0],.95,p[1],dark,cg)));
+box(.3,.4,.7,0,.6,-1.95,trayM,cg);const rod=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,7,12),mat(0xcfcfcf));rod.position.set(0,4.1,-2.2);cg.add(rod);
+const bP0=mkP();bP0.position.set(-1.7,.8,0);cg.add(bP0);const bP1=mkP();bP1.position.set(1.7,.8,0);cg.add(bP1);
+PART='Needle head and gauges';const hg=new THREE.Group();TG.add(hg);
+box(5.2,.35,.5,0,5.2,0,metal,hg);box(.3,.3,2.4,0,5.2,-1.2,metal,hg);box(.2,3.975,.2,-1.7,3.0375,0,mat(0xeeeeee),hg);box(.2,3.975,.2,1.7,3.0375,0,mat(0xeeeeee),hg);
+const gm=[-3.1,3.1].map(x=>{const g=new THREE.Group();g.position.set(x,5.2,0);hg.add(g);const c=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.3,32),mat(0x3a3a3a));c.rotation.x=Math.PI/2;g.add(c);
+const f=new THREE.Mesh(new THREE.CircleGeometry(.64,32),mat(0xf0efe8));f.position.z=.16;g.add(f);
+const ng=new THREE.Group();ng.position.z=.19;g.add(ng);const n=new THREE.Mesh(new THREE.BoxGeometry(.07,.55,.02),mat(0xcc2222));n.position.y=.28;ng.add(n);return ng});
+PART='Lift chamber';const chM=mat(0x7fb0c8,.14),frM=mat(0x3d5a6b);
+box(8.8,12.2,.1,0,6.1,-2.6,chM);box(.1,12.2,5.2,-4.4,6.1,0,chM);box(.1,12.2,5.2,4.4,6.1,0,chM);
+box(8.8,3.4,.1,0,1.7,2.6,chM);box(8.8,5.2,.1,0,9.6,2.6,chM);
+box(8.8,.15,5.2,0,12.3,0,chM);
+[-1,1].forEach(sx=>[-1,1].forEach(sz=>box(.25,12.2,.25,sx*4.4,6.1,sz*2.6,frM)));
+edges(8.8,12.2,5.2,0,6.1,0,0x3d5a6b);
+PART='Tester door';const tdoor=box(8.7,3.6,.12,0,5.2,2.75,mat(0x2f6f8f,.45));
+function pipe(pts,c){const v=pts.map(p=>new THREE.Vector3(...p));let L=[],tot=0;
+for(let i=0;i<v.length-1;i++){const d=new THREE.Vector3().subVectors(v[i+1],v[i]),l=d.length();L.push(l);tot+=l;const m=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,l,12),mat(c,.4));m.position.copy(v[i]).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());DEF.add(m);const j=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),mat(c,.4));j.position.copy(v[i]);DEF.add(j)}
+const sp=[];for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),new THREE.MeshBasicMaterial({color:c}));s.visible=false;s.userData.fx=1;DEF.add(s);sp.push(s)}
+return{v,L,tot,sp,on:0}}
+PART='Oil piping';const pipes=[pipe([[-3,-1.2,0],[-3,.5,0]],0x378ADD),pipe([[3,.5,0],[3,-1.2,0]],0xE24B4A),pipe([[2.2,-3,1.8],[-2.2,-3,1.8]],0xEF9F27)];
+function flowStep(p,t){p.sp.forEach((s,i)=>{s.visible=!!p.on;if(!p.on)return;let d=((t*.25+i/5)%1)*p.tot,k=0;while(k<p.L.length-1&&d>p.L[k]){d-=p.L[k];k++}s.position.lerpVectors(p.v[k],p.v[k+1],d/p.L[k])})}
+const drips=[];const dm=new THREE.MeshBasicMaterial({color:0xE24B4A});
+for(let i=0;i<10;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),dm);s.visible=false;s.userData.fx=1;DEF.add(s);drips.push({s,x:-3.2+i*.7,z:((i*7)%5-2)*.6})}
+let dripOn=0;
+spr('Needle head',0,6.5,0,.8,hg);spr('Holder box',0,-.4,2.9,.8,cg);spr('Lift chamber',0,13.4,0,.9);
+
+DEF=sc;
+
+TG.children.slice().forEach(o=>{if(o.userData.fx)return;o.position.add(TG.position);TG.remove(o);_ad.call(sc,o)});
+const TT=(x,y,z)=>[x+TX,y+TY,z+TZ];
+PART='Stirrer motor';box(1.3,.2,.6,...TT(3.1,3.3,2.3),metal);cy(.45,1,...TT(3.1,4,2.05),dark);cy(.07,3.3,...TT(3.1,2.1,2.05),mat(0xcfcfcf));cy(.25,.08,...TT(3.1,.6,2.05),metal);
+PART='PT100 sensor';cy(.07,3.4,...TT(-3.1,2.2,2.05),mat(0xcfcfcf));box(.35,.35,.35,...TT(-3.1,4,2.05),dark);
+PART='Solenoid valves';[-3,3].forEach(x=>{box(.8,.7,.7,...TT(x,-.7,0),mat(0xc79a2b));cy(.28,.6,...TT(x,-.15,0),dark)});
+PART='Labels';
+spr('1  Storage of pipe',0,9.6,8.2,.9);spr('2  Cutting',-8.4,9.7,0,.9);spr('3  Testing',0,16.8,TZ,.9);spr('4  Waste',8,3.6,0,.9);spr('Central robot',0,-.6,1.9,.8);
+const pcs=[cp,nA,nB,binP[0],binP[1],tablePipe],FP=[];
+{const r=(w,d,c)=>{const l=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-1,-1],[1,-1],[1,1],[-1,1]].map(p=>new THREE.Vector3(p[0]*w/2,0,p[1]*d/2))),new THREE.LineBasicMaterial({color:c}));l.position.set(PCX,.03,PCZ);sc.add(l);FP.push(l)};r(27,25,0xff4d4d);r(PX,PZ,0x2fbf71);FP.push(spr('Old layout 27 × 25',PCX,.3,PCZ+13.4,.9),spr('This cell '+PX+' × '+PZ,PCX+7,.3,PCZ-PZ/2-.9,.9))}
+$('fp').textContent='Footprint '+(PX*MM/1000).toFixed(2)+' × '+(PZ*MM/1000).toFixed(2)+' m, '+(PX*PZ*MM*MM/1e6).toFixed(2)+' m²';
+
+const S=['Start: tester mid-test, cell ready','Storage: the robot grips a pipe from the storage magazine','Cutting: the robot loads the pipe into the cutting station','Cutting: the jet cuts two pieces onto the nest','Testing: head and holder box rise out of the hot oil','Testing: hot oil drains to the hot tank below','Testing: needles lift off the samples','Waste: the robot clamps the used pieces out of the box into the waste bin','Testing: the robot loads the new pieces from the nest into the box','Testing: needle tips lower onto the pieces, in air','Testing: head and box lower, cool oil fills','Testing: heat 25 to 90 °C, hot oil cools and transfers, results saved'];
+const base={rx:3,ry:8,rz:3,off:2,tj:0,nz:0,door:0,tdoor:0,head:0,box:0,oil:1,cool:.9,hot:.1,hotT:90,pipe:0,piece:0,tool:0,n0:0,n1:0,b0:1,b1:1,nu:0,T:90};
+const E=[base];const add=o=>E.push(Object.assign({},E[E.length-1],o));
+add({pipe:1,rx:0,ry:9,rz:8.2});add({pipe:2,rx:3,ry:8,rz:3});add({n0:1,n1:1});add({box:3.3});add({oil:0,hot:.6});add({head:2.5});add({tool:1,nu:2,b0:0,b1:0});add({n0:0,n1:0,b0:1,b1:1});add({head:0,T:25});add({box:0,oil:1,cool:.35});add({T:90,cool:.8,hot:.15,hotT:35});
+const N=11,K=['rx','ry','rz','off','tj','nz','door','tdoor','head','box','oil','cool','hot','hotT'];
+const P={},G={};let D={},cur=0,tok=0,playing=false,sw=null,ang=[0,0];
+function pen(t,s){return t<s-15?0:t>=s?1:Math.pow((t-(s-15))/15,2)}
+function ui(t,o){const p1=pen(t,80),p2=pen(t,83);$('rt').textContent=o?Math.round(t)+' °C':'Drained';$('r1').textContent=p1.toFixed(2)+' mm';$('r2').textContent=p2.toFixed(2)+' mm';ang=[p1*300,p2*300];chart(o?t:24)}
+function disc(){rk[2].visible=D.pipe==0;heldPipe.visible=D.pipe==1;tablePipe.visible=D.pipe==2;grip.visible=D.tool==0;clampT.visible=D.tool==1;cp.visible=D.piece>0;jet.visible=!!D.jet;nA.visible=!!D.n0;nB.visible=!!D.n1;bP0.visible=!!D.b0;bP1.visible=!!D.b1;binP[0].visible=D.nu>0;binP[1].visible=D.nu>1}
+function setOilT(t){oilM.color.copy(tc(t))}
+function setFlow(a,b,c){pipes[0].on=a;pipes[1].on=b;pipes[2].on=c}
+function snap(e){K.forEach(k=>{G[k]=P[k]=e[k]});D={pipe:e.pipe,piece:e.piece,tool:e.tool,jet:0,n0:e.n0,n1:e.n1,b0:e.b0,b1:e.b1,nu:e.nu};dripOn=0;disc();setOilT(e.T);setFlow(0,0,0);ui(e.T,e.oil)}
+function cap(i){$('cap').textContent=(i?'Step '+i+' of '+N+': ':'')+S[i];$('slrow').style.display=i==N?'flex':'none';chips(i)}
+function setT(t){const pr=(t-25)/65;setOilT(t);ui(t,1);G.hot=.6-.45*pr;G.cool=.35+.45*pr;G.hotT=90-55*pr;setFlow(0,0,pr<1?1:0)}
+function stopSw(){if(sw){clearInterval(sw);sw=null}}
+function sweep(){let t=25;stopSw();setT(25);sw=setInterval(()=>{t++;if(t>=90){t=90;stopSw()}setT(t)},130/SPD)}
+function onSl(v){stopSw();setT(+v)}
+async function play(i){
+const my=++tok;stopSw();const a=E[i-1],b=E[i];snap(a);cap(i);
+const Wt=async m=>{await sl(m);if(my!==tok)throw 0};
+const mv=async(x,y,z,o,ms)=>{G.rx=x;G.ry=y;G.rz=z;G.off=o;await Wt(ms)};
+try{await Wt(80);
+if(i==1){await mv(0,9,8.2,2,2300);await mv(0,6.4,8.2,2,1700);D.pipe=1;disc();await Wt(300);await mv(0,9,8.2,2,1700)}
+if(i==2){G.door=1;await Wt(1200);await mv(-5.5,4.6,0,2,2300);await mv(-8.4,4.6,0,2,1800);await mv(-8.4,2.9,0,2,1500);D.pipe=2;disc();await Wt(400);await mv(-8.4,4.8,0,2,1400);await mv(3,8,3,2,2200);G.door=0;await Wt(900)}
+if(i==3){D.jet=1;disc();G.nz=-1.6;await Wt(1200);for(let k=0;k<2;k++){G.nz=1.6;await Wt(900);G.nz=-1.6;await Wt(900)}D.jet=0;D.n0=1;disc();await Wt(500);D.n1=1;disc();G.nz=0;await Wt(900)}
+if(i==4){G.box=3.3;dripOn=1;await Wt(2600);await Wt(1800);dripOn=0}
+if(i==5){setFlow(0,1,0);G.oil=0;G.hot=.6;await Wt(2400);setFlow(0,0,0)}
+if(i==6){G.head=2.5;await Wt(1800)}
+if(i==7){D.tool=1;disc();G.tj=0;await Wt(800);G.tdoor=1;await Wt(1200);await mv(0,9.4,-5,.9,2200);
+for(const q of [[-1.7,0],[1.7,1]]){const x=q[0],k=q[1];await mv(x,8.4,TZ,.9,1500);await mv(x,7.62,TZ,.9,1000);G.tj=1;await Wt(500);if(k)D.b1=0;else D.b0=0;D.piece=4;disc();await mv(x,8.4,TZ,.9,1000);await mv(0,9.4,-4,.9,1200);await mv(8,4.2,0,.9,2300);await mv(8,2.6,0,.9,1100);G.tj=0;await Wt(400);D.piece=0;D.nu=k+1;disc();await mv(8,4.2,0,.9,900);if(!k)await mv(0,9.4,-4,.9,2000)}
+await mv(3,8,3,.9,2200);G.tdoor=0;await Wt(900)}
+if(i==8){G.door=1;G.tdoor=1;await Wt(1200);
+for(const q of [[-.45,0,-1.7],[.45,1,1.7]]){const nz=q[0],k=q[1],tx=q[2];
+await mv(-5,4.6,nz,.9,2300);await mv(-6.9,2.6,nz,.9,1300);await mv(-6.9,2.05,nz,.9,900);G.tj=1;await Wt(500);if(k)D.n1=0;else D.n0=0;D.piece=4;disc();await mv(-6.9,2.8,nz,.9,900);await mv(-4,8.8,-4,.9,2400);await mv(tx,8.4,TZ,.9,1500);await mv(tx,7.62,TZ,.9,1000);G.tj=0;await Wt(400);D.piece=0;if(k)D.b1=1;else D.b0=1;disc();await mv(tx,8.4,TZ,.9,1000);await mv(-4,8.8,-4,.9,1300)}
+await mv(3,8,3,.9,2200);G.door=0;G.tdoor=0;await Wt(900)}
+if(i==9){G.head=0;await Wt(2000);ui(25,0)}
+if(i==10){G.box=0;await Wt(2600);setOilT(25);ui(25,1);G.oil=1;G.cool=.35;setFlow(1,0,0);await Wt(2000);setFlow(0,0,0)}
+if(i==11){sweep()}
+if(i<N)snap(b);
+}catch(e){return false}
+return true}
+async function go(i){cur=i;if(i==0){tok++;stopSw();snap(E[0]);cap(0);return true}return play(i)}
+function setPB(){$('pb').textContent=playing?'Pause':'Play'}
+async function nxt(){playing=false;setPB();await go(cur>=N?1:cur+1)}
+async function back(){playing=false;setPB();if(cur>0)await go(cur-1)}
+async function togglePlay(){
+if(playing){playing=false;setPB();return}
+playing=true;setPB();
+while(playing){const n=cur>=N?1:cur+1;const ok=await go(n);if(!ok||!playing)break;if(n==N){while(sw&&playing)await sl(200)}await sl(1000)}
+playing=false;setPB()}
+function ik(){const wx=P.rx,wy=P.ry+P.off,wz=P.rz;const r=Math.hypot(wx,wz);if(r>.05)yaw.rotation.y=Math.atan2(wx,wz);
+const y=wy-SH;let d=Math.hypot(r,y);d=Math.max(1.5,Math.min(d,L1+L2-.02));
+const A=Math.acos(Math.max(-1,Math.min(1,(L1*L1+d*d-L2*L2)/(2*L1*d))));const a=Math.atan2(y,r);const t1=a+A;
+const C=Math.acos(Math.max(-1,Math.min(1,(L1*L1+L2*L2-d*d)/(2*L1*L2))));const t2=t1-(Math.PI-C);
+l1.rotation.x=-t1;l2.rotation.x=Math.PI-C;tool.rotation.x=t2}
+const EL=[],MT=new Set(),SP=[],eg=new THREE.LineBasicMaterial({color:0x10141c,transparent:true,opacity:.55});
+sc.traverse(m=>{if(m.isSprite)SP.push(m);if(!m.isMesh)return;const t=m.material.transparent;m.castShadow=!t;m.receiveShadow=true;MT.add(m.material);if(!t&&!/Sphere|Circle/.test(m.geometry.type)){const l=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,28),eg);m.add(l);EL.push(l)}});
+MT.forEach(m=>m.userData.o=[m.transparent,m.opacity,m.depthWrite]);
+PART='Scene';
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(160,160),new THREE.ShadowMaterial({opacity:.25}));gnd.rotation.x=-Math.PI/2;gnd.position.y=-.4;gnd.receiveShadow=true;sc.add(gnd);
+const gr=new THREE.GridHelper(160,80,0x7d8aa3,0x9aa6bb);gr.position.y=-.39;gr.material.transparent=true;gr.material.opacity=.3;sc.add(gr);
+const ax=new THREE.AxesHelper(4);ax.position.set(-12.4,-.3,11.2);sc.add(ax);
+const INFO={
+'Base plate':['One skid plate carries every station. The whole cell is 22 × 22 units.',0],
+'Safety fence':['Light fence around the cell.',0],
+'Robot base':['Floor mount of the central robot.',0],
+'Central robot':['One two-link arm on a yaw base serves all four stations. Gripper for pipes, clamp for pieces.',3],
+'Pipe storage magazine':['Station 1. Frame that stores three pipes in a stack.',0],
+'Stored pipes':['uPVC pipes waiting in the magazine.',2.5],
+'Cutting station':['Station 2. Enclosed cutting cell with a door that faces the robot.',0],
+'Cutting door':['Sliding door. Opens only when the robot loads or unloads.',3],
+'Cutting carriage':['Moves the cutting jet along the pipe.',3],
+'Piece nest':['Holds the two cut pieces where the robot can reach them.',2],
+'Waste bin':['Station 4. Open bin that collects the used pieces.',0],
+'Tank cabinet':['Housing under the bath that holds both oil tanks.',0],
+'Cool oil tank':['Cool oil for the next test charge.',0],
+'Cool oil':['Cool oil charge.',2.5],
+'Hot oil tank':['Receives the drained hot oil and cools it.',0],
+'Hot oil':['Hot oil returning to the cool tank.',2.5],
+'Oil bath (test tank)':['Station 3. Stainless bath with a glass front, heated at 50 or 120 °C/h.',0],
+'Bath oil':['Silicone oil heated from 25 to 90 °C.',2.5],
+'Stirrer motor':['Keeps the oil temperature uniform.',2],
+'PT100 sensor':['4-wire probe placed beside the pieces.',3],
+'Guide bushing':['Linear guide that keeps the needle on one vertical line.',3],
+'Specimen holder box':['Tray with two pockets. Lifts out of the oil for loading.',3],
+'Needle head and gauges':['Two 1 mm² needles with digital dial gauges. The test ends at 1 mm.',4],
+'Lift chamber':['Glass chamber around the lifted head and box.',0],
+'Tester door':['Front door that opens for the robot.',3],
+'Oil piping':['Fill, drain and transfer lines, colored by flow.',0],
+'Solenoid valves':['Open and close the fill and drain lines.',2],
+'Control cabinet (PLC)':['PLC, HMI and results database. Sequences the whole cell.',0]};
+const tops=sc.children.filter(o=>INFO[o.userData.part]),dyn=[yaw,ccar,cdoor,tdoor,cg,hg],statics=tops.filter(o=>!dyn.includes(o));
+statics.forEach(o=>o.userData.p0=o.position.clone());
+const partMeshes=n=>{const r=[];tops.forEach(o=>{if(o.userData.part==n)o.traverse(m=>{if(m.isMesh&&!m.userData.hl)r.push(m)})});return r};
+const partOf=o=>{while(o&&!o.userData.part)o=o.parent;return o&&o.userData.part};
+ren.toneMappingExposure=1.15;
+const PAL={'Base plate':'#4263eb','Safety fence':'#fcc419','Robot base':'#e64980','Central robot':'#ff922b','Pipe storage magazine':'#51cf66','Cutting station':'#22b8cf','Cutting door':'#15aabf','Cutting carriage':'#be4bdb','Piece nest':'#f783ac','Waste bin':'#fa5252','Tank cabinet':'#74c0fc','Cool oil tank':'#4dabf7','Hot oil tank':'#ff8787','Oil bath (test tank)':'#20c997','Stirrer motor':'#f06595','PT100 sensor':'#a9e34b','Guide bushing':'#e64980','Specimen holder box':'#fcc419','Needle head and gauges':'#845ef7','Lift chamber':'#339af0','Tester door':'#3bc9db','Solenoid valves':'#fab005','Control cabinet (PLC)':'#ffa94d'},KEEP=['#d9d4c8','#eeeeee','#f0efe8','#cc2222','#cfcfcf','#1d3b5c','#4dabf7','#7fb0c8','#9aa0a6'],FIXED=['Base plate','Safety fence','Robot base'],CL=new Map();
+Object.keys(PAL).forEach(n=>partMeshes(n).forEach(m=>{if(m.material===glass||KEEP.includes(m.material.name))return;const k=n+m.material.uuid;if(!CL.has(k)){const c=m.material.clone();c.color.set(PAL[n]).convertSRGBToLinear();c.metalness=.2;c.roughness=.38;MT.add(c);CL.set(k,c)}m.material=CL.get(k)}));
+const ctr=new THREE.Vector3(PCX,4,PCZ),EX={};
+Object.keys(INFO).forEach(n=>{const b=new THREE.Box3();partMeshes(n).forEach(m=>b.expandByObject(m));const c=b.getCenter(new THREE.Vector3());EX[n]=FIXED.includes(n)?[0,0,0]:[(c.x-ctr.x)*.8,INFO[n][1]*1.4+Math.max(0,c.y-ctr.y)*.6,(c.z-ctr.z)*1.3]});
+const chip=n=>{const m=partMeshes(n)[0];return m&&m.material.color?'#'+m.material.color.clone().convertLinearToSRGB().getHexString():'#888'};
+$('tl').innerHTML=Object.keys(INFO).map(n=>'<label class="row" data-n="'+n+'"><input type="checkbox" checked><i style="background:'+chip(n)+'"></i><span>'+n+'</span></label>').join('');
+$('tl').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;const n=r.dataset.n;if(e.target.type=='checkbox'){const on=e.target.checked;tops.filter(o=>o.userData.part==n).forEach(o=>o.traverse(c=>c.layers.set(on?0:1)));return}e.preventDefault();pick(selN==n?null:n)});
+const rc=new THREE.Raycaster(),hiM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+let hl=[],selN=null,dn=null;const cv=ren.domElement;
+function pick(n){hl.forEach(h=>h.parent&&h.parent.remove(h));hl=[];selN=INFO[n]?n:null;
+if(selN)partMeshes(selN).forEach(m=>{const h=new THREE.Mesh(m.geometry,hiM);h.userData.hl=1;h.layers.mask=m.layers.mask;m.add(h);hl.push(h)});
+document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel',r.dataset.n==selN));$('card').style.display=selN?'block':'none';
+if(selN){const b=new THREE.Box3();partMeshes(selN).forEach(m=>b.expandByObject(m));const v=b.getSize(new THREE.Vector3()).multiplyScalar(MM).round();$('cn').textContent=selN;$('cd').textContent=INFO[selN][0];$('cs').textContent=v.x+' × '+v.z+' × '+v.y+' mm (W × D × H, schematic scale)'}}
+cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',e=>{if(!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const r=cv.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),cam);const h=rc.intersectObjects(sc.children,true).find(h=>h.object.isMesh&&!h.object.userData.hl&&h.object.visible);pick(h?partOf(h.object):null)});
+function setStyle(s){MT.forEach(m=>{const o=m.userData.o,x=s=='xray';m.wireframe=s=='wire';m.transparent=x||o[0];m.opacity=x?Math.min(o[1],.2):o[1];m.depthWrite=x?false:o[2];m.needsUpdate=true});EL.forEach(l=>l.visible=s=='edges'||s=='xray')}
+const secP=new THREE.Plane(new THREE.Vector3(0,0,-1),.5);
+function setSec(){const on=$('sec').checked,a=$('sax').value;secP.normal.set(a=='x'?-1:0,a=='y'?-1:0,a=='z'?-1:0);secP.constant=+$('sp').value;ren.clippingPlanes=on?[secP]:[];$('secrow').style.display=on?'flex':'none'}
+let EXK=0;
+function applyEx(){const k=EXK,f=(o,x,y,z)=>{const v=EX[o.userData.part];o.position.set(x+v[0]*k,y+v[1]*k,z+v[2]*k)};f(yaw,0,0,0);f(ccar,0,0,P.nz);f(cdoor,-6,5.1+6.9*P.door,0);f(tdoor,TX,TY+5.2+3.7*P.tdoor,TZ+2.75);f(cg,TX,TY+P.box,TZ);f(hg,TX,TY+P.box+P.head,TZ);statics.forEach(o=>f(o,o.userData.p0.x,o.userData.p0.y,o.userData.p0.z))}
+function lab(on){SP.forEach(s=>s.layers.set(on?0:1))}
+const ctl=new THREE.OrbitControls(cam,cv),T0=new THREE.Vector3(PCX,5.5,PCZ);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.screenSpacePanning=true;ctl.minDistance=6;ctl.maxDistance=160;ctl.target.copy(T0);
+let goal=null;ctl.addEventListener('start',()=>{goal=null});
+const fitD=()=>Math.max(33,52/cam.aspect);
+function view(n){const d={iso:[.62,.5,.78],front:[0,.08,1],top:[0,1,.0001],right:[1,.08,0]}[n];goal={p:new THREE.Vector3(...d).normalize().multiplyScalar(fitD()).add(T0),t:T0.clone()}}
+view('iso');cam.position.copy(goal.p);goal=null;
+new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(w&&h){ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}}).observe(el);
+function post(dt){if(goal){const a=1-Math.exp(-dt*7);cam.position.lerp(goal.p,a);ctl.target.lerp(goal.t,a);if(cam.position.distanceTo(goal.p)<.05)goal=null}ctl.update();if(EXK>.04){pipes.forEach(p=>p.sp.forEach(s=>{s.visible=false}));drips.forEach(o=>{o.s.visible=false})}pcs.forEach(m=>m.traverse(c=>c.layers.set(EXK>.04?1:0)))}
+const cc=$('ch'),cx=cc.getContext('2d');cc.width=520;cc.height=210;
+function chart(t){const w=260,h=105,st=getComputedStyle(document.body).color,Y=v=>h-16-Math.min(v,1.1)/1.1*(h-22);cx.setTransform(2,0,0,2,0,0);cx.clearRect(0,0,w,h);cx.lineWidth=1;cx.strokeStyle=st;cx.fillStyle=st;cx.globalAlpha=.35;cx.strokeRect(22,6,w-28,h-22);cx.setLineDash([3,3]);cx.beginPath();cx.moveTo(22,Y(1));cx.lineTo(w-6,Y(1));cx.stroke();cx.setLineDash([]);cx.globalAlpha=.8;cx.font='10px sans-serif';cx.fillText('1 mm',0,Y(1)+3);cx.fillText('25',20,h-4);cx.fillText('90 °C',w-34,h-4);cx.globalAlpha=1;
+[[80,'#2d8cff'],[83,'#e8833a']].forEach(q=>{cx.strokeStyle=q[1];cx.lineWidth=2;cx.beginPath();for(let k=25;k<=Math.min(t,90);k++){const x=22+(k-25)/65*(w-28);k==25?cx.moveTo(x,Y(pen(k,q[0]))):cx.lineTo(x,Y(pen(k,q[0])))}cx.stroke()})}
+$('steps').innerHTML=Array.from({length:N+1},(_,i)=>'<button class="chip" onclick="stepTo('+i+')" title="'+S[i]+'">'+i+'</button>').join('');
+function chips(i){document.querySelectorAll('.chip').forEach((b,k)=>b.classList.toggle('on',k==i))}
+function stepTo(i){playing=false;setPB();go(i)}
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key;if(k=='ArrowRight')nxt();else if(k=='ArrowLeft')back();else if('1234'.includes(k)&&k)view(['iso','front','top','right'][k-1])});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>location.reload());
+
+snap(E[0]);cap(0);
+const tv=new THREE.Vector3();let last=performance.now(),tm=0;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;tm+=dt;const k=1-Math.exp(-dt*3*SPD);
+K.forEach(q=>{P[q]+=(G[q]-P[q])*k});
+ik();hpg.position.y=-P.off;const jx=.9-.5*P.tj;tjl.position.x=-jx;tjr.position.x=jx;jet.position.z=P.nz;applyEx();
+oil.scale.y=Math.max(P.oil,.001);coolL.scale.y=Math.max(P.cool,.001);hotL.scale.y=Math.max(P.hot,.001);hotM.color.copy(tc(P.hotT));dm.color.copy(tc(90));
+const surf=Math.max(.4,.2+2.9*P.oil);
+drips.forEach((o,i)=>{const on=dripOn&&P.box>2;o.s.visible=!!on;if(!on)return;const f=(tm*1.1+i*.37)%1,y0=P.box+.2;o.s.position.set(o.x,y0-f*(y0-surf),o.z)});
+gm[0].rotation.z=-ang[0]*Math.PI/180;gm[1].rotation.z=-ang[1]*Math.PI/180;
+yaw.updateMatrixWorld(true);
+if(D.piece>0){tv.set(0,-P.off,0);tool.localToWorld(tv);cp.position.set(tv.x,tv.y-.12,tv.z)}
+pipes.forEach(p=>flowStep(p,tm));
+post(dt);ren.render(sc,cam);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>
