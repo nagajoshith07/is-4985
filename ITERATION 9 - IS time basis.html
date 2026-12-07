@@ -722,6 +722,12 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
 #isPlan table{border-collapse:collapse;width:100%;margin-top:10px}
 #isPlan th,#isPlan td{border-bottom:1px solid #e2e8f0;padding:4px 6px;text-align:left;vertical-align:top}
 #isPlan td.r,#isPlan th.r{text-align:right}
+#isPlan .isp-fac{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 8px}
+#isPlan .isp-fac label{display:flex;gap:4px;align-items:center;cursor:pointer}
+#isPlan .isp-test.off{opacity:.45;border-style:dashed}
+#isPlan tr.off td{opacity:.45}
+#isPlan .isp-nc{color:#b91c1c;font-size:10.5px;font-weight:600}
+#isPlan .isp-warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:6px;padding:5px 8px;margin:0 0 8px}
 </style>
 <script id="plannerCore">
 'use strict';
@@ -998,7 +1004,11 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
   const STAGES = { 1: 'Visual + dimensions (D-1.4)', 2: 'Reversion, Vicat, density, ash (D-1.5 to D-1.8)', 3: 'Impact at 0 °C (D-1.9)', 4: 'Hydrostatic (D-1.10)' };
 
   // starts at the longest IS 4985 allows (owner, 2026-12-07); the pipe size and lab targets are the lab's to set
-  const DEFAULT_SETTINGS = { dn: 110, pipeClass: 6, medium: 'air', lotSize: 20000, lotsPerDay: 1, hoursPerDay: 8, worstCase: true, order: 'strict' };
+  // unavailable: tests this lab has no facility for (owner, 2026-12-07: "select test facility not available so we don't
+  // consider that in calculation"). They use no machine, add no time and ask for no numbers; the result says they are
+  // still owed, because IS 4985 Annex D needs every acceptance test before a lot is passed.
+  const DEFAULT_SETTINGS = { dn: 110, pipeClass: 6, medium: 'air', lotSize: 20000, lotsPerDay: 1, hoursPerDay: 8, worstCase: true, order: 'strict', unavailable: [] };
+  const TEST_IDS = ['visual', 'dims', 'reversion', 'vicat', 'density', 'ash', 'impact', 'hydro'];
 
   // ---- saved edits on top of the defaults ----
   const num = (v, max = 1e6) => { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= max ? n : undefined; };
@@ -1016,6 +1026,7 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
     for (const k of ['lotSize', 'lotsPerDay', 'hoursPerDay']) { const n = num(s[k], k === 'hoursPerDay' ? 24 : 1e6); if (n != null && n !== undefined && n > 0) out.settings[k] = n; }
     if (typeof s.worstCase === 'boolean') out.settings.worstCase = s.worstCase;
     if (s.order === 'strict' || s.order === 'parallel') out.settings.order = s.order;
+    if (Array.isArray(s.unavailable)) out.settings.unavailable = TEST_IDS.filter(id => s.unavailable.includes(id));
     const mIds = new Set(MACHINES.map(m => m.id));
     for (const [id, m] of Object.entries(raw.machines || {})) {
       if (!mIds.has(id) || !m || typeof m !== 'object') continue;
@@ -1044,10 +1055,12 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
   function buildPlan(saved) {
     const s = sanitize(saved);
     const settings = { ...DEFAULT_SETTINGS, ...s.settings };
+    settings.unavailable = [...(settings.unavailable || [])];
     if (!classesFor(settings.dn).includes(settings.pipeClass)) settings.pipeClass = thickestClass(settings.dn);
     const machines = MACHINES.map(m => ({ ...m, count: null, capacity: null, src: 'none', ...(s.machines[m.id] || {}) }));
     const tests = defaultTests(settings).map(t => ({
       ...t,
+      available: !settings.unavailable.includes(t.id),
       perSample: s.perSample[t.id] ? { ...t.perSample, ...s.perSample[t.id] } : { ...t.perSample },
       steps: t.steps.map(x => (s.steps[x.id] ? { ...x, ...s.steps[x.id] } : { ...x })),
     }));
@@ -1070,6 +1083,10 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
       if (t.id === 'impact') perSample = imp ? imp.pieces : null;
       const specimens = samples != null && perSample != null ? samples * perSample : null;
       const blows = t.id === 'impact' && imp && samples != null ? samples * imp.blows : null;
+      if (t.available === false) { // no facility here: shown, but not counted anywhere
+        return { id: t.id, name: t.name, clause: t.clause, stage: t.stage, available: false, samples, perSample, specimens, blows,
+          steps: t.steps.map(x => ({ ...x, mult: null, runs: null, total: null, notCounted: true })), lead: 0, leadPartial: false };
+      }
       if (perSample == null) missing.push({ test: t.name, step: null, what: t.id === 'impact' ? 'Pipe size not in Table 10' : 'Pieces per sample' });
       let lead = 0, leadPartial = false;
       const steps = t.steps.map(x => {
@@ -1090,26 +1107,27 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
         }
         return { ...x, mult, runs, total };
       });
-      return { id: t.id, name: t.name, clause: t.clause, stage: t.stage, samples, perSample, specimens, blows, steps, lead: r1(lead), leadPartial };
+      return { id: t.id, name: t.name, clause: t.clause, stage: t.stage, available: true, samples, perSample, specimens, blows, steps, lead: r1(lead), leadPartial };
     });
 
     // one lot through the stages: strict Annex D order runs the stages one after another; parallel runs 2-4 together
-    const stageLead = stg => { const ts = perTest.filter(t => t.stage === stg); return { min: Math.max(0, ...ts.map(t => t.lead)), partial: ts.some(t => t.leadPartial) }; };
+    const counted = perTest.filter(t => t.available);
+    const stageLead = stg => { const ts = counted.filter(t => t.stage === stg); return { min: Math.max(0, ...ts.map(t => t.lead)), partial: ts.some(t => t.leadPartial) }; };
     const timeline = [];
     let clock = 0;
     const s1 = stageLead(1);
-    perTest.filter(t => t.stage === 1).forEach(t => timeline.push({ id: t.id, name: t.name, start: 0, end: t.lead, partial: t.leadPartial }));
+    counted.filter(t => t.stage === 1).forEach(t => timeline.push({ id: t.id, name: t.name, start: 0, end: t.lead, partial: t.leadPartial }));
     clock = s1.min;
     let lotLead, lotPartial = s1.partial;
     if (S.order === 'strict') {
       for (const stg of [2, 3, 4]) {
         const sl = stageLead(stg);
-        perTest.filter(t => t.stage === stg).forEach(t => timeline.push({ id: t.id, name: t.name, start: clock, end: clock + t.lead, partial: t.leadPartial }));
+        counted.filter(t => t.stage === stg).forEach(t => timeline.push({ id: t.id, name: t.name, start: clock, end: clock + t.lead, partial: t.leadPartial }));
         clock += sl.min; lotPartial = lotPartial || sl.partial;
       }
       lotLead = clock;
     } else {
-      const rest = perTest.filter(t => t.stage > 1);
+      const rest = counted.filter(t => t.stage > 1);
       rest.forEach(t => timeline.push({ id: t.id, name: t.name, start: clock, end: clock + t.lead, partial: t.leadPartial }));
       lotLead = clock + Math.max(0, ...rest.map(t => t.lead));
       lotPartial = lotPartial || rest.some(t => t.leadPartial);
@@ -1132,14 +1150,17 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
 
     const warnings = [];
     const wall = wallFor(S.dn, S.pipeClass);
+    const has = id => counted.some(t => t.id === id);
     const tr = tests.find(t => t.id === 'impact').steps.find(x => x.id === 'impact.transfer');
     const limitS = wall ? impactTransferLimitS(band(wall.max), S.medium) : null;
-    if (limitS != null && tr.min != null && tr.min * 60 > limitS) warnings.push(`Impact: bath to V-block takes ${r1(tr.min * 60)} s; IS 4985 allows ${limitS} s (C-7.2/C-7.3). Each late piece goes back in the bath for at least 10 min (C-7.4).`);
-    if (!imp) warnings.push(`Impact: Table 10 does not list ${S.dn} mm, so pieces per test are not worked out.`);
-    warnings.push('Hydrostatic: pipes must be at least 24 h old (IS 4985 11.1; IS 12235-8/1 6); this is not counted in the lab time.');
+    if (has('impact') && limitS != null && tr.min != null && tr.min * 60 > limitS) warnings.push(`Impact: bath to V-block takes ${r1(tr.min * 60)} s; IS 4985 allows ${limitS} s (C-7.2/C-7.3). Each late piece goes back in the bath for at least 10 min (C-7.4).`);
+    if (has('impact') && !imp) warnings.push(`Impact: Table 10 does not list ${S.dn} mm, so pieces per test are not worked out.`);
+    if (has('hydro')) warnings.push('Hydrostatic: pipes must be at least 24 h old (IS 4985 11.1; IS 12235-8/1 6); this is not counted in the lab time.');
+    const excluded = perTest.filter(t => !t.available).map(t => ({ id: t.id, name: t.name, clause: t.clause, samples: t.samples }));
+    if (excluded.length) warnings.push(`Not available in this lab, so not counted: ${excluded.map(t => `${t.name} (cl. ${t.clause})`).join(', ')}. IS 4985 Annex D still needs these results before the lot can be passed; the lot time here does not include getting them done elsewhere.`);
 
     return {
-      perTest, resources, bottleneck, maxLotsPerDay, timeline, wall,
+      perTest, resources, bottleneck, maxLotsPerDay, timeline, wall, excluded,
       lot: { lead: r1(lotLead), partial: lotPartial },
       impact: imp && wall ? { ...imp, conditioningMin: impactConditioning(band(wall.max), S.medium), transferLimitS: limitS } : null,
       missing, warnings, complete: missing.length === 0,
@@ -1175,7 +1196,8 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
     impact: ['Conditioning 15–60 min liquid, 60–240 min air by wall (IS 4985 Table 12); blow within 10–30 s of removal, else ≥ 10 min back (C-7); ≥ 25 blows per test', 'Blows beyond 25 when 1–3 fail: Table 11 / Fig. 9. Time per blow: lab or robot'],
     hydro: ['Condition 60 ± 5 / 120 ± 10 / 180 ± 15 min by min wall (IS 12235-8/1 Table 1); pressurise 30 s – 1 h (7.1); hold 1 h (IS 4985 Table 6); pipe ≥ 24 h old', 'Filling, end caps, draining: no time stated'],
   };
-  function isMaximum(dn, cls) {
+  function isMaximum(dn, cls, unavailable) {
+    const off = Array.isArray(unavailable) ? unavailable : [];
     const pipeClass = cls && classesFor(dn).includes(cls) ? cls : thickestClass(dn);
     const S = { ...DEFAULT_SETTINGS, ...MAX_SETTINGS, dn, pipeClass };
     const imp = impactPerTest(dn);
@@ -1193,7 +1215,7 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
         anySamples = Math.max(anySamples, samplesFor(t.sampling, 20000, d, true));
       }
       return {
-        id: t.id, name: t.name, clause: t.clause, stage: t.stage, samples: n(t.sampling), perSample: per[t.id],
+        id: t.id, name: t.name, clause: t.clause, stage: t.stage, available: !off.includes(t.id), samples: n(t.sampling), perSample: per[t.id],
         specimens: per[t.id] != null ? n(t.sampling) * per[t.id] : null, blowsPerTest: t.id === 'impact' && imp ? imp.blows : null,
         runMin: r ? r1(r[0]) : null, runMax: r ? r1(r[1]) : null, stated: STATED[t.id][0], open: STATED[t.id][1],
         anyPipe: { runMax: anyMax == null ? null : r1(anyMax), at: anyLow === anyMax ? 'any pipe' : `first at ${anyAt}`, samples: anySamples },
@@ -1203,7 +1225,7 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
   }
 
   return {
-    STANDARD, SOURCES, PER, HANDLER, MACHINES, SAMPLING, STAGES, DN_OPTIONS, CLASSES, TABLE1, WALL_BANDS, DEFAULT_SETTINGS, MAX_SETTINGS, MIN_BLOWS, PIPE_STEPS, VICAT_RISE,
+    STANDARD, SOURCES, PER, HANDLER, MACHINES, SAMPLING, STAGES, TEST_IDS, DN_OPTIONS, CLASSES, TABLE1, WALL_BANDS, DEFAULT_SETTINGS, MAX_SETTINGS, MIN_BLOWS, PIPE_STEPS, VICAT_RISE,
     classesFor, thickestClass, wallFor, band, samplesFor, impactLines, impactPerTest, impactConditioning, impactTransferLimitS,
     reversionImmersion, hydroConditioning, hydroLength, defaultTests, sanitize, buildPlan, compute, isMaximum,
   };
@@ -1220,21 +1242,24 @@ pmApplyStd('opt');setInterval(pmHi,300);addEventListener('resize',()=>pmCalc());
   if(!P){box.innerHTML='<b>IS 4985 time basis:</b> the time calculation did not load.';return}
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt=m=>{if(m==null)return '';if(m<60)return m+' min';const h=Math.floor(m/60),r=Math.round(m-h*60);return h+' h'+(r?' '+r+' min':'')};
-  let dn=110,cls=null;
+  let dn=110,cls=null;const off=new Set(); // tests with no facility here: shown greyed, not counted
   function render(){
-    const mx=P.isMaximum(dn,cls),S=mx.settings,plan=P.buildPlan({settings:{dn,pipeClass:S.pipeClass}});cls=S.pipeClass;
+    const mx=P.isMaximum(dn,cls,[...off]),S=mx.settings,plan=P.buildPlan({settings:{dn,pipeClass:S.pipeClass,unavailable:[...off]}});cls=S.pipeClass;
     const mName=Object.fromEntries(plan.machines.map(m=>[m.id,m.name]));
     const row=id=>mx.rows.find(r=>r.id===id);
-    const block=t=>{const r=row(t.id);return `<div class="isp-test"><div class="isp-th"><b>${esc(t.name)}</b> <span style="color:#64748b">cl. ${esc(t.clause)}</span>
+    const block=t=>{const r=row(t.id);return `<div class="isp-test${t.available?'':' off'}"><div class="isp-th"><b>${esc(t.name)}</b> <span style="color:#64748b">cl. ${esc(t.clause)}</span>${t.available?'':' <span class="isp-nc">not available here · not counted</span>'}
       <small>${r.samples} samples${r.specimens!=null?' · '+r.specimens+' specimens':' · pieces per sample: '+(t.id==='impact'?'size not in Table 10':'IS 12235')}${r.blowsPerTest?' · '+r.blowsPerTest+' blows per test':''}${r.runMax!=null?' · IS time per run '+(r.runMin===r.runMax?fmt(r.runMax):fmt(r.runMin)+' – '+fmt(r.runMax)):''}</small></div>
       <ol>${t.steps.map((s,i)=>`<li class="${s.id.endsWith('.waste')?'waste':''}"><span class="n">${i+1}</span><div><span>${esc(s.label)}</span><small>${esc(s.by==='handler'?'Robot arm':mName[s.by])} · ${esc(P.PER[s.per])}</small></div>
         <span class="t ${s.min!=null?'is':'no'}" title="${esc(s.note)}">${s.min===0?'not needed':s.min!=null?fmt(s.min)+(s.src==='inference'?' *':''):'not in IS'}</span></li>`).join('')}</ol></div>`};
     const flow=[1,2,3,4].map((stg,i)=>`${i?'<div class="isp-arrow">→</div>':''}<div class="isp-stage"><div class="isp-sh">Stage ${stg}<small>${esc(P.STAGES[stg])}</small></div>${plan.tests.filter(t=>t.stage===stg).map(block).join('')}</div>`).join('');
-    const table=`<table><tr><th>Stage</th><th>Test</th><th class="r">Samples (max)</th><th class="r">Specimens</th><th class="r">IS time per run</th><th class="r">Longest, any IS 4985 pipe</th><th>What the IS states</th><th>Not in the IS</th></tr>${mx.rows.map(r=>`<tr><td>${r.stage}</td><td><b>${esc(r.name)}</b></td><td class="r">${r.samples}</td><td class="r">${r.specimens??'—'}</td><td class="r">${r.runMax==null?'not stated':r.runMin===r.runMax?fmt(r.runMax):fmt(r.runMin)+' – '+fmt(r.runMax)}</td><td class="r">${r.anyPipe.runMax==null?'not stated':fmt(r.anyPipe.runMax)+'<br><span style="color:#64748b">'+esc(r.anyPipe.at)+'</span>'}</td><td>${esc(r.stated)}</td><td style="color:#64748b">${esc(r.open)}</td></tr>`).join('')}</table>`;
+    const table=`<table><tr><th>Stage</th><th>Test</th><th class="r">Samples (max)</th><th class="r">Specimens</th><th class="r">IS time per run</th><th class="r">Longest, any IS 4985 pipe</th><th>What the IS states</th><th>Not in the IS</th></tr>${mx.rows.map(r=>`<tr class="${r.available?'':'off'}"><td>${r.stage}</td><td><b>${esc(r.name)}</b>${r.available?'':'<br><span class="isp-nc">not counted</span>'}</td><td class="r">${r.samples}</td><td class="r">${r.specimens??'—'}</td><td class="r">${r.runMax==null?'not stated':r.runMin===r.runMax?fmt(r.runMax):fmt(r.runMin)+' – '+fmt(r.runMax)}</td><td class="r">${r.anyPipe.runMax==null?'not stated':fmt(r.anyPipe.runMax)+'<br><span style="color:#64748b">'+esc(r.anyPipe.at)+'</span>'}</td><td>${esc(r.stated)}</td><td style="color:#64748b">${esc(r.open)}</td></tr>`).join('')}</table>`;
     box.innerHTML=`<h3>IS 4985 time basis · longest IS 4985 + IS 12235 allow</h3>
       <p class="isp-note">Worked out from IS 4985:2021 + Amd 1 and IS 12235:2004 + Amds only: lot of 10 001 pipes and above, second sample every time, air conditioning for impact. Pipe <select id="ispDn">${P.DN_OPTIONS.map(d=>`<option${d===dn?' selected':''}>${d}</option>`).join('')}</select> mm <select id="ispCls">${P.classesFor(dn).map(c=>`<option value="${c}"${c===cls?' selected':''}>${esc(P.CLASSES[c])}</option>`).join('')}</select> (wall ${mx.wall.min}–${mx.wall.max} mm, IS 4985 Table 1).
       <b style="color:#047857">Green</b> = time stated in the IS (* worked out from it); <b style="color:#b45309">not in IS</b> = needs IS 12235, the lab or the robot design. Tests run in the Annex D stage order shown; each test's own steps, waste included, are listed under it.</p>
+      <div class="isp-fac"><b>Test facility here:</b> ${plan.tests.map(t=>`<label><input type="checkbox" data-avail="${t.id}"${t.available?' checked':''}> ${esc(t.name)}</label>`).join('')}</div>
+      ${off.size?`<p class="isp-warn">Not counted: ${esc(plan.tests.filter(t=>!t.available).map(t=>t.name).join(', '))}. IS 4985 Annex D still needs these results before a lot is passed, so they must be done elsewhere.</p>`:''}
       <div class="isp-flow">${flow}</div>${table}`;
+    box.querySelectorAll('[data-avail]').forEach(c=>c.onchange=()=>{if(c.checked)off.delete(c.dataset.avail);else off.add(c.dataset.avail);render()});
     box.querySelector('#ispDn').onchange=e=>{dn=+e.target.value;cls=null;render()};box.querySelector('#ispCls').onchange=e=>{cls=+e.target.value;render()};
   }
   render();

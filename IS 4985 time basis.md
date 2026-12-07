@@ -47,8 +47,13 @@ None of these times are in IS 4985 or IS 12235. They are **Lab / Robot** for eve
 
 ## 4. Still needed
 
-1. IS 12235 Parts 1, 2, 3, 5, 8/Sec 1, 14 (and 4, 10, 8/Sec 4 if type tests are in scope).
+1. ~~IS 12235 Parts 1, 2, 3, 5, 8/Sec 1, 14~~ received and used (2026-12-07). Parts 4, 10, 8/Sec 4 only if type tests are in scope.
 2. Stopwatch times from the lab for the section 1 steps, for one real sample.
 3. Machine capacity (specimens at once) and count of each machine.
 4. Target lots per day, usual sizes and lot sizes, shifts, unattended running.
 5. Lab decision on Annex D order; whether type tests are included.
+6. For any test unticked as "not available in this lab": where it is done instead, and how long its result takes to come back.
+
+## 5. Tests with no facility in the lab
+
+Each test has a "Test facility in this lab" tick box (LIMS Test Time Planner and the robot model's time-basis panel). An unticked test adds no time, uses no machine and asks for no numbers; machines only it uses drop out, and shared ones (cutter, robot) lose its share. It stays on screen, greyed, because IS 4985 Annex D still needs its result before a lot is passed: the lot time shown then excludes getting that result from elsewhere.
